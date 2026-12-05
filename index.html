@@ -1,1047 +1,116 @@
-<!DOCTYPE html>
-<html lang="it">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lettura Diretta AM2302 + Grafici, Istogrammi e File</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #0b1120;
-      color: #f8fafc;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      padding: 24px;
-    }
-    .app {
-      width: 100%;
-      max-width: 940px;
-      background: #111827;
-      border: 1px solid #1f2937;
-      border-radius: 16px;
-      padding: 28px;
-    }
-    .top-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-    h1 {
-      margin: 0;
-      font-size: 1.4rem;
-    }
-    .btn-group {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    button {
-      border: 0;
-      border-radius: 10px;
-      padding: 10px 15px;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-      background: #2563eb;
-      color: #fff;
-    }
-    button.stop {
-      background: #dc2626;
-    }
-    button.secondary {
-      background: #1f2937;
-      color: #e5e7eb;
-      border: 1px solid #374151;
-    }
-    button.save {
-      background: #059669;
-      color: #fff;
-    }
-    button:disabled {
-      background: #374151;
-      color: #9ca3af;
-      cursor: not-allowed;
-      border-color: transparent;
-    }
-    .meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-      font-size: 0.92rem;
-      color: #93c5fd;
-      margin-bottom: 20px;
-    }
-    .last-update {
-      color: #94a3b8;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 20px;
-    }
-    .metric {
-      background: #0b1120;
-      border: 1px solid #1f2937;
-      border-radius: 14px;
-      padding: 20px;
-      text-align: center;
-      transition: border-color 0.25s ease, background-color 0.25s ease;
-    }
-    .metric.updated {
-      border-color: #38bdf8;
-      background: #0f1c33;
-    }
-    .metric-title {
-      color: #94a3b8;
-      font-size: 0.95rem;
-      margin-bottom: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .dot-badge {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      display: inline-block;
-    }
-    .metric-val {
-      font-size: 2.8rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .chart-card {
-      background: #0b1120;
-      border: 1px solid #1f2937;
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 20px;
-    }
-    .chart-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .chart-title {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: #e5e7eb;
-    }
-    .chart-sub {
-      font-size: 0.8rem;
-      color: #94a3b8;
-    }
-    .scale-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 10px;
-      padding: 8px 10px;
-      background: #111827;
-      border: 1px solid #1f2937;
-      border-radius: 10px;
-      font-size: 0.8rem;
-      color: #cbd5e1;
-    }
-    .scale-field {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .scale-field input {
-      width: 62px;
-      padding: 4px 6px;
-      border-radius: 6px;
-      border: 1px solid #374151;
-      background: #0b1120;
-      color: #f8fafc;
-      font-size: 0.8rem;
-    }
-    .scale-reset {
-      padding: 4px 8px;
-      font-size: 0.75rem;
-      border-radius: 6px;
-    }
-    .legend {
-      display: flex;
-      gap: 16px;
-      font-size: 0.85rem;
-      color: #cbd5e1;
-    }
-    .legend span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .line-canvas {
-      width: 100%;
-      height: 245px;
-      display: block;
-    }
-    .hist-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 20px;
-    }
-    .hist-canvas {
-      width: 100%;
-      height: 220px;
-      display: block;
-    }
-    .raw {
-      background: #0b1120;
-      border: 1px solid #1f2937;
-      border-radius: 12px;
-      padding: 14px;
-      font-family: Consolas, monospace;
-      font-size: 0.85rem;
-      color: #d1d5db;
-      max-height: 140px;
-      overflow-y: auto;
-      white-space: pre-wrap;
-      margin-bottom: 20px;
-    }
-    .io-box {
-      background: #0b1120;
-      border: 1px solid #1f2937;
-      border-radius: 14px;
-      padding: 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .io-title {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: #e5e7eb;
-      margin-bottom: 4px;
-    }
-    .io-desc {
-      font-size: 0.82rem;
-      color: #94a3b8;
-    }
-    .io-status {
-      font-size: 0.82rem;
-      color: #6ee7b7;
-      margin-top: 6px;
-      min-height: 1.1em;
-    }
-    @media (max-width: 740px) {
-      .grid, .hist-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <div class="top-bar">
-      <h1>Dati Seriali AM2302 in Tempo Reale</h1>
-      <div class="btn-group">
-        <button id="connectBtn">Connetti Porta COM</button>
-        <button id="disconnectBtn" class="stop" disabled>Disconnetti</button>
-        <button id="clearChartBtn" class="secondary">Pulisci Grafici</button>
-      </div>
-    </div>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <DHT.h>
 
-    <div class="meta">
-      <div id="status">Stato: In attesa di connessione</div>
-      <div id="lastUpdate" class="last-update">Ultimo aggiornamento: mai</div>
-    </div>
+// Configurazione sensore AM2302 (DHT22)
+#define DHTPIN 2          // Pin digitale collegato al sensore
+#define DHTTYPE DHT22     // Tipo di sensore (AM2302 = DHT22)
 
-    <div class="grid">
-      <div id="tempCard" class="metric">
-        <div class="metric-title">
-          <span class="dot-badge" style="background:#38bdf8;"></span>
-          Temperatura
-        </div>
-        <div id="temp" class="metric-val" style="color:#38bdf8;">--.- °C</div>
-      </div>
-      <div id="humCard" class="metric">
-        <div class="metric-title">
-          <span class="dot-badge" style="background:#34d399;"></span>
-          Umidità
-        </div>
-        <div id="hum" class="metric-val" style="color:#34d399;">--.- %</div>
-      </div>
-    </div>
+DHT dht(DHTPIN, DHTTYPE);
 
-    <div class="chart-card">
-      <div class="chart-header">
-        <div class="chart-title">Andamento nel tempo (ultimi 30 campioni)</div>
-        <div class="legend">
-          <span><i class="dot-badge" style="background:#38bdf8;"></i> Temperatura (°C)</span>
-          <span><i class="dot-badge" style="background:#34d399;"></i> Umidità (%)</span>
-        </div>
-      </div>
-      <canvas id="sensorChart" class="line-canvas"></canvas>
-    </div>
+// Configurazione LCD 20x4 I2C (indirizzo standard 0x27, oppure 0x3F)
+LiquidCrystal_I2C lcd(0x27, 20, 4);
 
-    <div class="hist-grid">
-      <div class="chart-card" style="margin-bottom:0;">
-        <div class="chart-header">
-          <div id="tempHistTitle" class="chart-title" style="color:#38bdf8;">Istogramma Temperatura (0–100 °C)</div>
-          <div class="chart-sub" id="tempSampleCount">0 campioni</div>
-        </div>
-        <div class="scale-controls">
-          <label class="scale-field">Min: <input id="tempMinInput" type="number" min="0" max="100" step="1" value="0" /></label>
-          <label class="scale-field">Max: <input id="tempMaxInput" type="number" min="0" max="100" step="1" value="100" /></label>
-          <button id="tempScaleReset" type="button" class="secondary scale-reset">0–100</button>
-        </div>
-        <canvas id="tempHistCanvas" class="hist-canvas"></canvas>
-      </div>
-      <div class="chart-card" style="margin-bottom:0;">
-        <div class="chart-header">
-          <div id="humHistTitle" class="chart-title" style="color:#34d399;">Istogramma Umidità (0–100 %)</div>
-          <div class="chart-sub" id="humSampleCount">0 campioni</div>
-        </div>
-        <div class="scale-controls">
-          <label class="scale-field">Min: <input id="humMinInput" type="number" min="0" max="100" step="1" value="0" /></label>
-          <label class="scale-field">Max: <input id="humMaxInput" type="number" min="0" max="100" step="1" value="100" /></label>
-          <button id="humScaleReset" type="button" class="secondary scale-reset">0–100</button>
-        </div>
-        <canvas id="humHistCanvas" class="hist-canvas"></canvas>
-      </div>
-    </div>
+// Temporizzazione non bloccante (1 secondo)
+unsigned long tempoPrecedente = 0;
+const unsigned long intervallo = 1000;
 
-    <div id="raw" class="raw">Nessun dato ricevuto...</div>
+// Carattere personalizzato "\" (slot 0) per evitare problemi con la ROM del display LCD
+byte glyphBackslash[8] = {
+  0b00000,
+  0b10000,
+  0b01000,
+  0b00100,
+  0b00010,
+  0b00001,
+  0b00000,
+  0b00000
+};
 
-    <div class="io-box">
-      <div>
-        <div class="io-title">Archivio Dati Sessione</div>
-        <div class="io-desc">Salva le misurazioni in JSON o CSV, oppure carica un file salvato per ripristinare grafici e log.</div>
-        <div id="ioStatus" class="io-status"></div>
-      </div>
-      <div class="btn-group">
-        <button id="saveJsonBtn" class="save">Salva JSON</button>
-        <button id="saveCsvBtn" class="secondary">Esporta CSV</button>
-        <button id="loadFileBtn" class="secondary">Recupera da File</button>
-        <input id="fileInput" type="file" accept=".json,.csv,application/json,text/csv" style="display:none;" />
-      </div>
-    </div>
-  </div>
+// Sequenza di simboli sincronizzata con l'acquisizione dati: / - \ | / - \ |
+const char simboliAcquisizione[] = { '/', '-', '\x01', '|', '/', '-', '\x01', '|' };
+const uint8_t numSimboli = sizeof(simboliAcquisizione) / sizeof(simboliAcquisizione[0]);
+uint8_t indiceSimbolo = 0;
 
-  <script>
-    const connectBtn = document.getElementById("connectBtn");
-    const disconnectBtn = document.getElementById("disconnectBtn");
-    const clearChartBtn = document.getElementById("clearChartBtn");
-    const saveJsonBtn = document.getElementById("saveJsonBtn");
-    const saveCsvBtn = document.getElementById("saveCsvBtn");
-    const loadFileBtn = document.getElementById("loadFileBtn");
-    const fileInput = document.getElementById("fileInput");
-    const ioStatusEl = document.getElementById("ioStatus");
+char simboloPerLcd(char s) {
+  return (s == '\x01') ? (char)0 : s;
+}
 
-    const tempMinInput = document.getElementById("tempMinInput");
-    const tempMaxInput = document.getElementById("tempMaxInput");
-    const tempScaleReset = document.getElementById("tempScaleReset");
-    const tempHistTitle = document.getElementById("tempHistTitle");
+char simboloPerSeriale(char s) {
+  return (s == '\x01') ? '\\' : s;
+}
 
-    const humMinInput = document.getElementById("humMinInput");
-    const humMaxInput = document.getElementById("humMaxInput");
-    const humScaleReset = document.getElementById("humScaleReset");
-    const humHistTitle = document.getElementById("humHistTitle");
+void setup() {
+  Serial.begin(9600);
+  Serial.println(F("Avvio sistema monitoraggio AM2302..."));
 
-    const statusEl = document.getElementById("status");
-    const lastUpdateEl = document.getElementById("lastUpdate");
-    const tempEl = document.getElementById("temp");
-    const humEl = document.getElementById("hum");
-    const tempCard = document.getElementById("tempCard");
-    const humCard = document.getElementById("humCard");
-    const rawEl = document.getElementById("raw");
-    const tempSampleCountEl = document.getElementById("tempSampleCount");
-    const humSampleCountEl = document.getElementById("humSampleCount");
+  dht.begin();
 
-    const lineCanvas = document.getElementById("sensorChart");
-    const lineCtx = lineCanvas.getContext("2d");
+  lcd.init();
+  lcd.backlight();
 
-    const tempHistCanvas = document.getElementById("tempHistCanvas");
-    const tempHistCtx = tempHistCanvas.getContext("2d");
+  // Registra il carattere "\" personalizzato nello slot 0
+  lcd.createChar(0, glyphBackslash);
 
-    const humHistCanvas = document.getElementById("humHistCanvas");
-    const humHistCtx = humHistCanvas.getContext("2d");
+  // Riga 0: titolo (20 caratteri esatti)
+  lcd.setCursor(0, 0);
+  lcd.print("  STAZIONE METEO    ");
 
-    let port = null;
-    let reader = null;
-    let readLoopPromise = null;
-    let reading = false;
-    let partial = "";
-    let firstLine = true;
+  // Riga 1: 17 trattini + "[ ]" = 20 caratteri esatti (colonne 0..19)
+  lcd.setCursor(0, 1);
+  lcd.print("-----------------[ ]");
+}
 
-    const MAX_LINE_POINTS = 30;
-    const lineHistory = [];
-    const tempValues = [];
-    const humValues = [];
-    const logEntries = [];
+void loop() {
+  unsigned long tempoAttuale = millis();
 
-    const histScales = {
-      temp: { min: 0, max: 100 },
-      hum: { min: 0, max: 100 }
-    };
+  if (tempoAttuale - tempoPrecedente >= intervallo) {
+    tempoPrecedente = tempoAttuale;
 
-    function syncScaleInputs(key, minInput, maxInput, titleEl, label, unit) {
-      let minVal = Number(minInput.value);
-      let maxVal = Number(maxInput.value);
+    float umidita = dht.readHumidity();
+    float temperatura = dht.readTemperature();
 
-      if (Number.isNaN(minVal)) minVal = 0;
-      if (Number.isNaN(maxVal)) maxVal = 100;
+    if (isnan(umidita) || isnan(temperatura)) {
+      Serial.println(F("Errore nella lettura del sensore AM2302!"));
 
-      minVal = Math.max(0, Math.min(100, minVal));
-      maxVal = Math.max(0, Math.min(100, maxVal));
-
-      if (minVal >= maxVal) {
-        if (document.activeElement === minInput) {
-          maxVal = Math.min(100, minVal + 1);
-          if (minVal >= maxVal) minVal = maxVal - 1;
-        } else {
-          minVal = Math.max(0, maxVal - 1);
-          if (minVal >= maxVal) maxVal = minVal + 1;
-        }
-      }
-
-      histScales[key].min = minVal;
-      histScales[key].max = maxVal;
-      minInput.value = String(minVal);
-      maxInput.value = String(maxVal);
-      titleEl.textContent = `Istogramma ${label} (${minVal}–${maxVal} ${unit})`;
-      drawAllCharts();
+      lcd.setCursor(0, 2);
+      lcd.print("Errore sensore!     ");
+      lcd.setCursor(0, 3);
+      lcd.print("Controlla i cavi    ");
+      return;
     }
 
-    function pulseCard(card) {
-      card.classList.add("updated");
-      setTimeout(() => card.classList.remove("updated"), 350);
-    }
-
-    function setIoMessage(msg, isError = false) {
-      ioStatusEl.style.color = isError ? "#fca5a5" : "#6ee7b7";
-      ioStatusEl.textContent = msg;
-    }
-
-    function appendRaw(line) {
-      if (firstLine) {
-        rawEl.textContent = "";
-        firstLine = false;
-      }
-      const now = new Date().toLocaleTimeString("it-IT");
-      const formatted = `[${now}] ${line}`;
-      logEntries.push(formatted);
-      rawEl.textContent += `${formatted}\n`;
-      rawEl.scrollTop = rawEl.scrollHeight;
-    }
-
-    function prepareCanvas(canvas, ctx) {
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w: rect.width, h: rect.height };
-    }
-
-    function drawLineChart() {
-      const { w, h } = prepareCanvas(lineCanvas, lineCtx);
-      const ctx = lineCtx;
-      const pad = { top: 22, right: 44, bottom: 28, left: 44 };
-      const plotW = w - pad.left - pad.right;
-      const plotH = h - pad.top - pad.bottom;
-
-      ctx.clearRect(0, 0, w, h);
-
-      const tMin = 0, tMax = 50;
-      const hMin = 0, hMax = 100;
-      const steps = 5;
-
-      ctx.font = "11px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-
-      for (let i = 0; i <= steps; i++) {
-        const y = pad.top + (plotH * i) / steps;
-        ctx.strokeStyle = "#1e293b";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(pad.left, y);
-        ctx.lineTo(w - pad.right, y);
-        ctx.stroke();
-
-        const tLabel = Math.round(tMax - ((tMax - tMin) * i) / steps);
-        ctx.fillStyle = "#38bdf8";
-        ctx.textAlign = "right";
-        ctx.fillText(`${tLabel}°`, pad.left - 8, y);
-
-        const hLabel = Math.round(hMax - ((hMax - hMin) * i) / steps);
-        ctx.fillStyle = "#34d399";
-        ctx.textAlign = "left";
-        ctx.fillText(`${hLabel}%`, w - pad.right + 8, y);
-      }
-
-      if (lineHistory.length === 0) {
-        ctx.fillStyle = "#64748b";
-        ctx.textAlign = "center";
-        ctx.font = "13px system-ui, sans-serif";
-        ctx.fillText("In attesa di dati dal sensore AM2302...", w / 2, h / 2);
-        return;
-      }
-
-      const getX = (idx) => {
-        if (lineHistory.length === 1) return pad.left + plotW / 2;
-        return pad.left + (plotW * idx) / (lineHistory.length - 1);
-      };
-
-      const getYTemp = (val) => {
-        const clamped = Math.max(tMin, Math.min(tMax, val));
-        return pad.top + plotH - ((clamped - tMin) / (tMax - tMin)) * plotH;
-      };
-
-      const getYHum = (val) => {
-        const clamped = Math.max(hMin, Math.min(hMax, val));
-        return pad.top + plotH - ((clamped - hMin) / (hMax - hMin)) * plotH;
-      };
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      const labelStep = Math.max(1, Math.ceil(lineHistory.length / 6));
-      lineHistory.forEach((pt, idx) => {
-        if (idx % labelStep === 0 || idx === lineHistory.length - 1) {
-          ctx.fillText(pt.time, getX(idx), h - pad.bottom + 8);
-        }
-      });
-
-      function drawSeries(points, color, getY) {
-        if (points.length === 0) return;
-
-        if (points.length > 1) {
-          ctx.beginPath();
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2.5;
-          ctx.lineJoin = "round";
-          points.forEach((p, i) => {
-            const x = getX(p.idx);
-            const y = getY(p.val);
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-          });
-          ctx.stroke();
-        }
-
-        points.forEach((p, i) => {
-          const x = getX(p.idx);
-          const y = getY(p.val);
-          const isLast = i === points.length - 1;
-
-          if (isLast) {
-            ctx.beginPath();
-            ctx.arc(x, y, 8, 0, Math.PI * 2);
-            ctx.fillStyle = color + "33";
-            ctx.fill();
-          }
-
-          ctx.beginPath();
-          ctx.arc(x, y, isLast ? 5 : 4.2, 0, Math.PI * 2);
-          ctx.fillStyle = color;
-          ctx.fill();
-          ctx.lineWidth = 1.8;
-          ctx.strokeStyle = "#0b1120";
-          ctx.stroke();
-        });
-      }
-
-      const tempPoints = lineHistory
-        .map((pt, idx) => (pt.temp !== null ? { idx, val: pt.temp } : null))
-        .filter(Boolean);
-
-      const humPoints = lineHistory
-        .map((pt, idx) => (pt.hum !== null ? { idx, val: pt.hum } : null))
-        .filter(Boolean);
-
-      drawSeries(humPoints, "#34d399", getYHum);
-      drawSeries(tempPoints, "#38bdf8", getYTemp);
-    }
-
-    function formatTick(n) {
-      return Number.isInteger(n) ? String(n) : n.toFixed(1);
-    }
-
-    function drawFrequencyHistogram(canvas, ctx, values, scale, options) {
-      const { w, h } = prepareCanvas(canvas, ctx);
-      const { color, fillTop, fillBottom } = options;
-      const { min: xMin, max: xMax } = scale;
-      const span = Math.max(0.1, xMax - xMin);
-
-      const pad = { top: 24, right: 16, bottom: 32, left: 34 };
-      const plotW = w - pad.left - pad.right;
-      const plotH = h - pad.top - pad.bottom;
-
-      ctx.clearRect(0, 0, w, h);
-
-      const numBins = 10;
-      const binSize = span / numBins;
-      const bins = new Array(numBins).fill(0);
-
-      for (const v of values) {
-        if (v < xMin || v > xMax || Number.isNaN(v)) continue;
-        let idx = Math.floor((v - xMin) / binSize);
-        if (idx >= numBins) idx = numBins - 1;
-        if (idx < 0) idx = 0;
-        bins[idx]++;
-      }
-
-      const maxCount = Math.max(1, ...bins);
-      const ySteps = Math.min(4, maxCount);
-
-      ctx.font = "10.5px system-ui, sans-serif";
-      ctx.textBaseline = "middle";
-
-      for (let i = 0; i <= ySteps; i++) {
-        const y = pad.top + (plotH * i) / ySteps;
-        ctx.strokeStyle = "#1e293b";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(pad.left, y);
-        ctx.lineTo(w - pad.right, y);
-        ctx.stroke();
-
-        const freqLabel = Math.round(maxCount - (maxCount * i) / ySteps);
-        ctx.fillStyle = "#94a3b8";
-        ctx.textAlign = "right";
-        ctx.fillText(String(freqLabel), pad.left - 6, y);
-      }
-
-      const binW = plotW / numBins;
-      const barGap = 3;
-
-      for (let i = 0; i < numBins; i++) {
-        const count = bins[i];
-        const x = pad.left + i * binW + barGap / 2;
-        const barW = Math.max(4, binW - barGap);
-
-        if (count > 0) {
-          const barH = (count / maxCount) * plotH;
-          const y = pad.top + plotH - barH;
-
-          const grad = ctx.createLinearGradient(0, y, 0, pad.top + plotH);
-          grad.addColorStop(0, fillTop);
-          grad.addColorStop(1, fillBottom);
-
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          ctx.roundRect(x, y, barW, barH, [4, 4, 0, 0]);
-          ctx.fill();
-
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-
-          ctx.fillStyle = "#f8fafc";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "bottom";
-          ctx.font = "bold 10.5px system-ui, sans-serif";
-          ctx.fillText(String(count), x + barW / 2, y - 3);
-        } else {
-          ctx.fillStyle = "#1e293b";
-          ctx.fillRect(x, pad.top + plotH - 2, barW, 2);
-        }
-
-        if (i % 2 === 0) {
-          const tickVal = xMin + i * binSize;
-          ctx.fillStyle = "#94a3b8";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-          ctx.font = "9.5px system-ui, sans-serif";
-          ctx.fillText(formatTick(tickVal), pad.left + i * binW, pad.top + plotH + 7);
-        }
-      }
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      ctx.font = "9.5px system-ui, sans-serif";
-      ctx.fillText(formatTick(xMax), pad.left + plotW, pad.top + plotH + 7);
-
-      if (values.length === 0) {
-        ctx.fillStyle = "#64748b";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "12px system-ui, sans-serif";
-        ctx.fillText(`In attesa di campioni (${formatTick(xMin)}–${formatTick(xMax)})`, pad.left + plotW / 2, pad.top + plotH / 2);
-      }
-    }
-
-    function drawAllCharts() {
-      drawLineChart();
-      drawFrequencyHistogram(tempHistCanvas, tempHistCtx, tempValues, histScales.temp, {
-        color: "#38bdf8",
-        fillTop: "#38bdf8dd",
-        fillBottom: "#0284c733"
-      });
-      drawFrequencyHistogram(humHistCanvas, humHistCtx, humValues, histScales.hum, {
-        color: "#34d399",
-        fillTop: "#34d399dd",
-        fillBottom: "#05966933"
-      });
-    }
-
-    tempMinInput.addEventListener("input", () => syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C"));
-    tempMaxInput.addEventListener("input", () => syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C"));
-    tempScaleReset.addEventListener("click", () => {
-      tempMinInput.value = "0";
-      tempMaxInput.value = "100";
-      syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C");
-    });
-
-    humMinInput.addEventListener("input", () => syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%"));
-    humMaxInput.addEventListener("input", () => syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%"));
-    humScaleReset.addEventListener("click", () => {
-      humMinInput.value = "0";
-      humMaxInput.value = "100";
-      syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%");
-    });
-
-    function refreshCountersAndCards() {
-      tempSampleCountEl.textContent = `${tempValues.length} campioni`;
-      humSampleCountEl.textContent = `${humValues.length} campioni`;
-
-      const lastTemp = [...tempValues].reverse().find((v) => typeof v === "number" && !Number.isNaN(v));
-      const lastHum = [...humValues].reverse().find((v) => typeof v === "number" && !Number.isNaN(v));
-
-      tempEl.textContent = lastTemp !== undefined ? `${lastTemp.toFixed(1)} °C` : "--.- °C";
-      humEl.textContent = lastHum !== undefined ? `${lastHum.toFixed(1)} %` : "--.- %";
-
-      if (lineHistory.length > 0) {
-        lastUpdateEl.textContent = `Ultimo aggiornamento: ${lineHistory[lineHistory.length - 1].time}`;
-      } else {
-        lastUpdateEl.textContent = "Ultimo aggiornamento: mai";
-      }
-    }
-
-    function updateDisplay(line) {
-      const tempMatch = line.match(/(?:temperatura|temp)\s*:\s*(-?\d+(?:[.,]\d+)?)/i);
-      const humMatch = line.match(/(?:umidit[aà']*|umid|humidity)\s*:\s*(-?\d+(?:[.,]\d+)?)/i);
-
-      let tempVal = null;
-      let humVal = null;
-
-      if (tempMatch) {
-        const parsed = Number(tempMatch[1].replace(",", "."));
-        if (!Number.isNaN(parsed)) {
-          tempVal = parsed;
-          tempEl.textContent = `${parsed.toFixed(1)} °C`;
-          tempValues.push(parsed);
-          tempSampleCountEl.textContent = `${tempValues.length} campioni`;
-          pulseCard(tempCard);
-        }
-      }
-
-      if (humMatch) {
-        const parsed = Number(humMatch[1].replace(",", "."));
-        if (!Number.isNaN(parsed)) {
-          humVal = parsed;
-          humEl.textContent = `${parsed.toFixed(1)} %`;
-          humValues.push(parsed);
-          humSampleCountEl.textContent = `${humValues.length} campioni`;
-          pulseCard(humCard);
-        }
-      }
-
-      if (tempVal !== null || humVal !== null) {
-        const nowStr = new Date().toLocaleTimeString("it-IT");
-        lastUpdateEl.textContent = `Ultimo aggiornamento: ${nowStr}`;
-
-        lineHistory.push({
-          time: nowStr,
-          temp: tempVal,
-          hum: humVal
-        });
-        if (lineHistory.length > MAX_LINE_POINTS) {
-          lineHistory.shift();
-        }
-        drawAllCharts();
-      }
-    }
-
-    function downloadFile(filename, content, mimeType) {
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
-
-    function timestampSlug() {
-      const d = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-    }
-
-    saveJsonBtn.addEventListener("click", () => {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        lineHistory,
-        tempValues,
-        humValues,
-        logEntries,
-        histScales
-      };
-      const filename = `am2302_dati_${timestampSlug()}.json`;
-      downloadFile(filename, JSON.stringify(payload, null, 2), "application/json");
-      setIoMessage(`Salvato in JSON: ${filename}`);
-    });
-
-    saveCsvBtn.addEventListener("click", () => {
-      const rows = ["indice,ora,temperatura_c,umidita_pct"];
-      const maxLen = Math.max(lineHistory.length, tempValues.length, humValues.length);
-      for (let i = 0; i < maxLen; i++) {
-        const hItem = lineHistory[i];
-        const tVal = hItem && hItem.temp !== null ? hItem.temp : (tempValues[i] ?? "");
-        const uVal = hItem && hItem.hum !== null ? hItem.hum : (humValues[i] ?? "");
-        const time = hItem ? hItem.time : "";
-        rows.push(`${i + 1},"${time}",${tVal},${uVal}`);
-      }
-      const filename = `am2302_dati_${timestampSlug()}.csv`;
-      downloadFile(filename, rows.join("\n"), "text/csv;charset=utf-8;");
-      setIoMessage(`Esportato in CSV: ${filename}`);
-    });
-
-    loadFileBtn.addEventListener("click", () => {
-      fileInput.value = "";
-      fileInput.click();
-    });
-
-    function applyImportedData({ newLineHistory, newTempValues, newHumValues, newLogs, sourceName }) {
-      lineHistory.length = 0;
-      tempValues.length = 0;
-      humValues.length = 0;
-      logEntries.length = 0;
-
-      for (const item of newLineHistory.slice(-MAX_LINE_POINTS)) {
-        lineHistory.push({
-          time: String(item.time || new Date().toLocaleTimeString("it-IT")),
-          temp: typeof item.temp === "number" && !Number.isNaN(item.temp) ? item.temp : null,
-          hum: typeof item.hum === "number" && !Number.isNaN(item.hum) ? item.hum : null
-        });
-      }
-
-      for (const t of newTempValues) {
-        if (typeof t === "number" && !Number.isNaN(t)) tempValues.push(t);
-      }
-      for (const h of newHumValues) {
-        if (typeof h === "number" && !Number.isNaN(h)) humValues.push(h);
-      }
-
-      if (newLogs.length > 0) {
-        firstLine = false;
-        rawEl.textContent = "";
-        for (const l of newLogs) {
-          logEntries.push(String(l));
-          rawEl.textContent += `${l}\n`;
-        }
-        rawEl.scrollTop = rawEl.scrollHeight;
-      } else {
-        firstLine = true;
-        rawEl.textContent = "Dati recuperati da file (nessun log testuale presente).";
-      }
-
-      refreshCountersAndCards();
-      drawAllCharts();
-      setIoMessage(`Dati recuperati da "${sourceName}" (${tempValues.length} campioni temp, ${humValues.length} campioni umid).`);
-    }
-
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-
-      try {
-        const text = await file.text();
-        const trimmed = text.trim();
-        if (!trimmed) {
-          setIoMessage("Il file selezionato è vuoto.", true);
-          return;
-        }
-
-        if (file.name.toLowerCase().endsWith(".json") || trimmed.startsWith("{")) {
-          const data = JSON.parse(trimmed);
-          const importedLine = Array.isArray(data.lineHistory) ? data.lineHistory : [];
-          const importedTemp = Array.isArray(data.tempValues)
-            ? data.tempValues.map(Number).filter((n) => !Number.isNaN(n))
-            : importedLine.map((x) => x.temp).filter((n) => typeof n === "number" && !Number.isNaN(n));
-          const importedHum = Array.isArray(data.humValues)
-            ? data.humValues.map(Number).filter((n) => !Number.isNaN(n))
-            : importedLine.map((x) => x.hum).filter((n) => typeof n === "number" && !Number.isNaN(n));
-          const importedLogs = Array.isArray(data.logEntries) ? data.logEntries : [];
-
-          if (data.histScales && data.histScales.temp) {
-            tempMinInput.value = String(data.histScales.temp.min ?? 0);
-            tempMaxInput.value = String(data.histScales.temp.max ?? 100);
-            syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C");
-          }
-          if (data.histScales && data.histScales.hum) {
-            humMinInput.value = String(data.histScales.hum.min ?? 0);
-            humMaxInput.value = String(data.histScales.hum.max ?? 100);
-            syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%");
-          }
-
-          applyImportedData({
-            newLineHistory: importedLine,
-            newTempValues: importedTemp,
-            newHumValues: importedHum,
-            newLogs: importedLogs,
-            sourceName: file.name
-          });
-        } else {
-          const lines = trimmed.split(/\r?\n/).filter(Boolean);
-          const startIdx = lines[0].toLowerCase().includes("temperatura") ? 1 : 0;
-          const importedLine = [];
-          const importedTemp = [];
-          const importedHum = [];
-          const importedLogs = [];
-
-          for (let i = startIdx; i < lines.length; i++) {
-            const parts = lines[i].split(",");
-            if (parts.length < 4) continue;
-            const time = parts[1].replace(/^"|"$/g, "").trim() || new Date().toLocaleTimeString("it-IT");
-            const tRaw = parts[2].trim();
-            const hRaw = parts[3].trim();
-            const tNum = tRaw !== "" ? Number(tRaw) : null;
-            const hNum = hRaw !== "" ? Number(hRaw) : null;
-
-            const validT = tNum !== null && !Number.isNaN(tNum) ? tNum : null;
-            const validH = hNum !== null && !Number.isNaN(hNum) ? hNum : null;
-
-            if (validT !== null) importedTemp.push(validT);
-            if (validH !== null) importedHum.push(validH);
-            if (validT !== null || validH !== null) {
-              importedLine.push({ time, temp: validT, hum: validH });
-              importedLogs.push(`[${time}] Temperatura: ${validT ?? "--.-"} °C  |  Umidita': ${validH ?? "--.-"} %`);
-            }
-          }
-
-          applyImportedData({
-            newLineHistory: importedLine,
-            newTempValues: importedTemp,
-            newHumValues: importedHum,
-            newLogs: importedLogs,
-            sourceName: file.name
-          });
-        }
-      } catch (err) {
-        setIoMessage(`Errore nel recupero dati: ${err.message}`, true);
-      }
-    });
-
-    async function readSerial() {
-      const decoder = new TextDecoder("utf-8", { fatal: false });
-      while (port && port.readable && reading) {
-        reader = port.readable.getReader();
-        try {
-          while (reading) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            if (value) {
-              partial += decoder.decode(value, { stream: true });
-              const lines = partial.split(/\r?\n/);
-              partial = lines.pop() ?? "";
-              for (const rawLine of lines) {
-                const clean = rawLine.trim();
-                if (clean) {
-                  appendRaw(clean);
-                  updateDisplay(clean);
-                }
-              }
-            }
-          }
-        } catch (err) {
-          if (reading) {
-            appendRaw(`Errore lettura: ${err.message}`);
-          }
-        } finally {
-          try {
-            reader.releaseLock();
-          } catch (_) {}
-          reader = null;
-        }
-      }
-    }
-
-    connectBtn.addEventListener("click", async () => {
-      if (!("serial" in navigator)) {
-        statusEl.textContent = "Errore: apri questo file in Google Chrome o Microsoft Edge.";
-        return;
-      }
-      try {
-        port = await navigator.serial.requestPort();
-        await port.open({ baudRate: 9600 });
-
-        partial = "";
-        reading = true;
-        connectBtn.disabled = true;
-        disconnectBtn.disabled = false;
-        statusEl.textContent = "Stato: Connesso ad Arduino (9600 baud)";
-        appendRaw("Connesso a 9600 baud. In attesa dei dati...");
-
-        readLoopPromise = readSerial();
-      } catch (err) {
-        statusEl.textContent = `Stato: Connessione annullata (${err.message})`;
-      }
-    });
-
-    disconnectBtn.addEventListener("click", async () => {
-      reading = false;
-      if (reader) {
-        try {
-          await reader.cancel();
-        } catch (_) {}
-      }
-      if (readLoopPromise) {
-        try {
-          await readLoopPromise;
-        } catch (_) {}
-        readLoopPromise = null;
-      }
-      if (port) {
-        try {
-          await port.close();
-        } catch (_) {}
-        port = null;
-      }
-      connectBtn.disabled = false;
-      disconnectBtn.disabled = true;
-      statusEl.textContent = "Stato: Disconnesso";
-    });
-
-    clearChartBtn.addEventListener("click", () => {
-      lineHistory.length = 0;
-      tempValues.length = 0;
-      humValues.length = 0;
-      logEntries.length = 0;
-      firstLine = true;
-      rawEl.textContent = "Nessun dato ricevuto...";
-      refreshCountersAndCards();
-      drawAllCharts();
-      setIoMessage("Dati e grafici azzerati.");
-    });
-
-    window.addEventListener("resize", drawAllCharts);
-    drawAllCharts();
-  </script>
-</body>
-</html>
+    // Aggiorna il simbolo SOLO quando i dati vengono acquisiti correttamente
+    char rawSimbolo = simboliAcquisizione[indiceSimbolo];
+    indiceSimbolo = (indiceSimbolo + 1) % numSimboli;
+
+    char lcdSim = simboloPerLcd(rawSimbolo);
+    char serSim = simboloPerSeriale(rawSimbolo);
+
+    // Aggiorna il simbolo dentro "[ ]" sulla riga 1 (colonna 18)
+    lcd.setCursor(18, 1);
+    lcd.print(lcdSim);
+
+    // Output su Seriale
+    Serial.print(F("["));
+    Serial.print(serSim);
+    Serial.print(F("] Temperatura: "));
+    Serial.print(temperatura, 1);
+    Serial.print(F(" °C  |  Umidita': "));
+    Serial.print(umidita, 1);
+    Serial.println(F(" %"));
+
+    // Riga 2: solo Temperatura (20 caratteri)
+    lcd.setCursor(0, 2);
+    lcd.print("Temp: ");
+    lcd.print(temperatura, 1);
+    lcd.print((char)223);
+    lcd.print("C          ");
+
+    // Riga 3: solo Umidità (20 caratteri)
+    lcd.setCursor(0, 3);
+    lcd.print("Umid: ");
+    lcd.print(umidita, 1);
+    lcd.print(" %          ");
+  }
+}
