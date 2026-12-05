@@ -18,7 +18,7 @@
     }
     .app {
       width: 100%;
-      max-width: 920px;
+      max-width: 940px;
       background: #111827;
       border: 1px solid #1f2937;
       border-radius: 16px;
@@ -144,6 +144,38 @@
       font-size: 0.8rem;
       color: #94a3b8;
     }
+    .scale-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+    .scale-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .scale-field input {
+      width: 62px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #0b1120;
+      color: #f8fafc;
+      font-size: 0.8rem;
+    }
+    .scale-reset {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      border-radius: 6px;
+    }
     .legend {
       display: flex;
       gap: 16px;
@@ -265,15 +297,25 @@
     <div class="hist-grid">
       <div class="chart-card" style="margin-bottom:0;">
         <div class="chart-header">
-          <div class="chart-title" style="color:#38bdf8;">Istogramma Temperatura (0–100 °C)</div>
+          <div id="tempHistTitle" class="chart-title" style="color:#38bdf8;">Istogramma Temperatura (0–100 °C)</div>
           <div class="chart-sub" id="tempSampleCount">0 campioni</div>
+        </div>
+        <div class="scale-controls">
+          <label class="scale-field">Min: <input id="tempMinInput" type="number" min="0" max="100" step="1" value="0" /></label>
+          <label class="scale-field">Max: <input id="tempMaxInput" type="number" min="0" max="100" step="1" value="100" /></label>
+          <button id="tempScaleReset" type="button" class="secondary scale-reset">0–100</button>
         </div>
         <canvas id="tempHistCanvas" class="hist-canvas"></canvas>
       </div>
       <div class="chart-card" style="margin-bottom:0;">
         <div class="chart-header">
-          <div class="chart-title" style="color:#34d399;">Istogramma Umidità (0–100 %)</div>
+          <div id="humHistTitle" class="chart-title" style="color:#34d399;">Istogramma Umidità (0–100 %)</div>
           <div class="chart-sub" id="humSampleCount">0 campioni</div>
+        </div>
+        <div class="scale-controls">
+          <label class="scale-field">Min: <input id="humMinInput" type="number" min="0" max="100" step="1" value="0" /></label>
+          <label class="scale-field">Max: <input id="humMaxInput" type="number" min="0" max="100" step="1" value="100" /></label>
+          <button id="humScaleReset" type="button" class="secondary scale-reset">0–100</button>
         </div>
         <canvas id="humHistCanvas" class="hist-canvas"></canvas>
       </div>
@@ -306,6 +348,16 @@
     const fileInput = document.getElementById("fileInput");
     const ioStatusEl = document.getElementById("ioStatus");
 
+    const tempMinInput = document.getElementById("tempMinInput");
+    const tempMaxInput = document.getElementById("tempMaxInput");
+    const tempScaleReset = document.getElementById("tempScaleReset");
+    const tempHistTitle = document.getElementById("tempHistTitle");
+
+    const humMinInput = document.getElementById("humMinInput");
+    const humMaxInput = document.getElementById("humMaxInput");
+    const humScaleReset = document.getElementById("humScaleReset");
+    const humHistTitle = document.getElementById("humHistTitle");
+
     const statusEl = document.getElementById("status");
     const lastUpdateEl = document.getElementById("lastUpdate");
     const tempEl = document.getElementById("temp");
@@ -337,6 +389,39 @@
     const tempValues = [];
     const humValues = [];
     const logEntries = [];
+
+    const histScales = {
+      temp: { min: 0, max: 100 },
+      hum: { min: 0, max: 100 }
+    };
+
+    function syncScaleInputs(key, minInput, maxInput, titleEl, label, unit) {
+      let minVal = Number(minInput.value);
+      let maxVal = Number(maxInput.value);
+
+      if (Number.isNaN(minVal)) minVal = 0;
+      if (Number.isNaN(maxVal)) maxVal = 100;
+
+      minVal = Math.max(0, Math.min(100, minVal));
+      maxVal = Math.max(0, Math.min(100, maxVal));
+
+      if (minVal >= maxVal) {
+        if (document.activeElement === minInput) {
+          maxVal = Math.min(100, minVal + 1);
+          if (minVal >= maxVal) minVal = maxVal - 1;
+        } else {
+          minVal = Math.max(0, maxVal - 1);
+          if (minVal >= maxVal) maxVal = minVal + 1;
+        }
+      }
+
+      histScales[key].min = minVal;
+      histScales[key].max = maxVal;
+      minInput.value = String(minVal);
+      maxInput.value = String(maxVal);
+      titleEl.textContent = `Istogramma ${label} (${minVal}–${maxVal} ${unit})`;
+      drawAllCharts();
+    }
 
     function pulseCard(card) {
       card.classList.add("updated");
@@ -489,23 +574,31 @@
       drawSeries(tempPoints, "#38bdf8", getYTemp);
     }
 
-    function drawFrequencyHistogram(canvas, ctx, values, options) {
+    function formatTick(n) {
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }
+
+    function drawFrequencyHistogram(canvas, ctx, values, scale, options) {
       const { w, h } = prepareCanvas(canvas, ctx);
       const { color, fillTop, fillBottom } = options;
-      const pad = { top: 24, right: 12, bottom: 32, left: 34 };
+      const { min: xMin, max: xMax } = scale;
+      const span = Math.max(0.1, xMax - xMin);
+
+      const pad = { top: 24, right: 16, bottom: 32, left: 34 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
 
       ctx.clearRect(0, 0, w, h);
 
       const numBins = 10;
-      const binSize = 100 / numBins;
+      const binSize = span / numBins;
       const bins = new Array(numBins).fill(0);
 
       for (const v of values) {
-        if (v < 0 || v > 100 || Number.isNaN(v)) continue;
-        let idx = Math.floor(v / binSize);
+        if (v < xMin || v > xMax || Number.isNaN(v)) continue;
+        let idx = Math.floor((v - xMin) / binSize);
         if (idx >= numBins) idx = numBins - 1;
+        if (idx < 0) idx = 0;
         bins[idx]++;
       }
 
@@ -565,41 +658,60 @@
           ctx.fillRect(x, pad.top + plotH - 2, barW, 2);
         }
 
-        ctx.fillStyle = "#94a3b8";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        ctx.font = "9.5px system-ui, sans-serif";
-        ctx.fillText(String(i * 10), pad.left + i * binW, pad.top + plotH + 7);
+        if (i % 2 === 0) {
+          const tickVal = xMin + i * binSize;
+          ctx.fillStyle = "#94a3b8";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.font = "9.5px system-ui, sans-serif";
+          ctx.fillText(formatTick(tickVal), pad.left + i * binW, pad.top + plotH + 7);
+        }
       }
 
       ctx.fillStyle = "#94a3b8";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.font = "9.5px system-ui, sans-serif";
-      ctx.fillText("100", pad.left + plotW, pad.top + plotH + 7);
+      ctx.fillText(formatTick(xMax), pad.left + plotW, pad.top + plotH + 7);
 
       if (values.length === 0) {
         ctx.fillStyle = "#64748b";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.font = "12px system-ui, sans-serif";
-        ctx.fillText("In attesa di campioni (0–100)", pad.left + plotW / 2, pad.top + plotH / 2);
+        ctx.fillText(`In attesa di campioni (${formatTick(xMin)}–${formatTick(xMax)})`, pad.left + plotW / 2, pad.top + plotH / 2);
       }
     }
 
     function drawAllCharts() {
       drawLineChart();
-      drawFrequencyHistogram(tempHistCanvas, tempHistCtx, tempValues, {
+      drawFrequencyHistogram(tempHistCanvas, tempHistCtx, tempValues, histScales.temp, {
         color: "#38bdf8",
         fillTop: "#38bdf8dd",
         fillBottom: "#0284c733"
       });
-      drawFrequencyHistogram(humHistCanvas, humHistCtx, humValues, {
+      drawFrequencyHistogram(humHistCanvas, humHistCtx, humValues, histScales.hum, {
         color: "#34d399",
         fillTop: "#34d399dd",
         fillBottom: "#05966933"
       });
     }
+
+    tempMinInput.addEventListener("input", () => syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C"));
+    tempMaxInput.addEventListener("input", () => syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C"));
+    tempScaleReset.addEventListener("click", () => {
+      tempMinInput.value = "0";
+      tempMaxInput.value = "100";
+      syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C");
+    });
+
+    humMinInput.addEventListener("input", () => syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%"));
+    humMaxInput.addEventListener("input", () => syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%"));
+    humScaleReset.addEventListener("click", () => {
+      humMinInput.value = "0";
+      humMaxInput.value = "100";
+      syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%");
+    });
 
     function refreshCountersAndCards() {
       tempSampleCountEl.textContent = `${tempValues.length} campioni`;
@@ -687,7 +799,8 @@
         lineHistory,
         tempValues,
         humValues,
-        logEntries
+        logEntries,
+        histScales
       };
       const filename = `am2302_dati_${timestampSlug()}.json`;
       downloadFile(filename, JSON.stringify(payload, null, 2), "application/json");
@@ -776,6 +889,17 @@
             : importedLine.map((x) => x.hum).filter((n) => typeof n === "number" && !Number.isNaN(n));
           const importedLogs = Array.isArray(data.logEntries) ? data.logEntries : [];
 
+          if (data.histScales && data.histScales.temp) {
+            tempMinInput.value = String(data.histScales.temp.min ?? 0);
+            tempMaxInput.value = String(data.histScales.temp.max ?? 100);
+            syncScaleInputs("temp", tempMinInput, tempMaxInput, tempHistTitle, "Temperatura", "°C");
+          }
+          if (data.histScales && data.histScales.hum) {
+            humMinInput.value = String(data.histScales.hum.min ?? 0);
+            humMaxInput.value = String(data.histScales.hum.max ?? 100);
+            syncScaleInputs("hum", humMinInput, humMaxInput, humHistTitle, "Umidità", "%");
+          }
+
           applyImportedData({
             newLineHistory: importedLine,
             newTempValues: importedTemp,
@@ -784,7 +908,6 @@
             sourceName: file.name
           });
         } else {
-          // Parsing CSV: indice,ora,temperatura_c,umidita_pct
           const lines = trimmed.split(/\r?\n/).filter(Boolean);
           const startIdx = lines[0].toLowerCase().includes("temperatura") ? 1 : 0;
           const importedLine = [];
